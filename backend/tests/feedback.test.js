@@ -2,11 +2,16 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import app from '../app.js';
+import User from '../models/User.js';
 import Feedback from '../models/Feedback.js';
 
 let mongoServer;
+let authAgent;
+let authUser;
 
 beforeAll(async () => {
+  process.env.JWT_SECRET = 'test_jwt_secret_for_jest_suite_only';
+  process.env.JWT_EXPIRES_IN = '7d';
   mongoServer = await MongoMemoryServer.create();
   const uri = mongoServer.getUri();
   await mongoose.connect(uri);
@@ -21,6 +26,20 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await Feedback.deleteMany({});
+  await User.deleteMany({});
+
+  authAgent = request.agent(app);
+  await authAgent.post('/api/auth/register').send({
+    name: 'Test Owner',
+    email: 'owner@example.com',
+    password: 'Password123!',
+    confirmPassword: 'Password123!',
+  });
+  const loginRes = await authAgent.post('/api/auth/login').send({
+    email: 'owner@example.com',
+    password: 'Password123!',
+  });
+  authUser = loginRes.body.data.user;
 });
 
 describe('FeedbackHub REST API Tests', () => {
@@ -41,18 +60,19 @@ describe('FeedbackHub REST API Tests', () => {
       message: 'Great customer support and smooth onboarding experience!',
     };
 
-    const res = await request(app).post('/api/feedback').send(payload);
+    const res = await authAgent.post('/api/feedback').send(payload);
 
     expect(res.statusCode).toBe(201);
     expect(res.body.success).toBe(true);
     expect(res.body.data.name).toBe('Aarav Sharma');
     expect(res.body.data.email).toBe('aarav@example.com');
     expect(res.body.data.rating).toBe(5);
+    expect(res.body.data.userId).toBe(authUser._id);
     expect(res.body.data._id).toBeDefined();
   });
 
   test('3. POST /api/feedback rejects invalid email', async () => {
-    const res = await request(app).post('/api/feedback').send({
+    const res = await authAgent.post('/api/feedback').send({
       name: 'Priya Nair',
       email: 'not-an-email',
       rating: 4,
@@ -65,7 +85,7 @@ describe('FeedbackHub REST API Tests', () => {
   });
 
   test('4. POST /api/feedback rejects missing fields', async () => {
-    const res = await request(app).post('/api/feedback').send({
+    const res = await authAgent.post('/api/feedback').send({
       name: 'Kiran Rao',
       email: 'kiran@example.com',
     });
@@ -76,7 +96,7 @@ describe('FeedbackHub REST API Tests', () => {
   });
 
   test('5. POST /api/feedback rejects invalid rating (outside 1-5 or non-integer)', async () => {
-    const tooHigh = await request(app).post('/api/feedback').send({
+    const tooHigh = await authAgent.post('/api/feedback').send({
       name: 'Rohan Verma',
       email: 'rohan@example.com',
       rating: 6,
@@ -85,7 +105,7 @@ describe('FeedbackHub REST API Tests', () => {
     expect(tooHigh.statusCode).toBe(400);
     expect(tooHigh.body.success).toBe(false);
 
-    const tooLow = await request(app).post('/api/feedback').send({
+    const tooLow = await authAgent.post('/api/feedback').send({
       name: 'Rohan Verma',
       email: 'rohan@example.com',
       rating: 0,
@@ -94,7 +114,7 @@ describe('FeedbackHub REST API Tests', () => {
     expect(tooLow.statusCode).toBe(400);
     expect(tooLow.body.success).toBe(false);
 
-    const decimal = await request(app).post('/api/feedback').send({
+    const decimal = await authAgent.post('/api/feedback').send({
       name: 'Rohan Verma',
       email: 'rohan@example.com',
       rating: 3.5,
@@ -111,6 +131,7 @@ describe('FeedbackHub REST API Tests', () => {
         email: 'one@example.com',
         rating: 5,
         message: 'First feedback record saved in database.',
+        userId: authUser._id,
       },
       {
         name: 'User Two',
@@ -120,7 +141,7 @@ describe('FeedbackHub REST API Tests', () => {
       },
     ]);
 
-    const res = await request(app).get('/api/feedback');
+    const res = await authAgent.get('/api/feedback');
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);
@@ -135,21 +156,23 @@ describe('FeedbackHub REST API Tests', () => {
         email: 'meera.k@company.com',
         rating: 5,
         message: 'Excellent dashboard interface and fast load times.',
+        userId: authUser._id,
       },
       {
         name: 'Vikram Patel',
         email: 'vikram@other.org',
         rating: 2,
         message: 'Search feature needs improvement on mobile.',
+        userId: authUser._id,
       },
     ]);
 
-    const byName = await request(app).get('/api/feedback?search=Meera');
+    const byName = await authAgent.get('/api/feedback?search=Meera');
     expect(byName.statusCode).toBe(200);
     expect(byName.body.count).toBe(1);
     expect(byName.body.data[0].name).toBe('Meera Krishnan');
 
-    const byEmail = await request(app).get('/api/feedback?search=other.org');
+    const byEmail = await authAgent.get('/api/feedback?search=other.org');
     expect(byEmail.statusCode).toBe(200);
     expect(byEmail.body.count).toBe(1);
     expect(byEmail.body.data[0].email).toBe('vikram@other.org');
@@ -162,16 +185,18 @@ describe('FeedbackHub REST API Tests', () => {
         email: 'alice@example.com',
         rating: 5,
         message: 'Five star experience with the team!',
+        userId: authUser._id,
       },
       {
         name: 'Bob',
         email: 'bob@example.com',
         rating: 1,
         message: 'Very disappointed with response time.',
+        userId: authUser._id,
       },
     ]);
 
-    const res = await request(app).get('/api/feedback?rating=5');
+    const res = await authAgent.get('/api/feedback?rating=5');
     expect(res.statusCode).toBe(200);
     expect(res.body.count).toBe(1);
     expect(res.body.data[0].rating).toBe(5);
@@ -184,24 +209,26 @@ describe('FeedbackHub REST API Tests', () => {
       email: 'sneha@example.com',
       rating: 4,
       message: 'Very clean user interface and helpful workflow.',
+      userId: authUser._id,
     });
 
-    const res = await request(app).get(`/api/feedback/${created._id}`);
+    const res = await authAgent.get(`/api/feedback/${created._id}`);
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data._id).toBe(String(created._id));
     expect(res.body.data.name).toBe('Sneha Gupta');
   });
 
-  test('10. PUT /api/feedback/:id updates an existing feedback record', async () => {
+  test('10. PUT /api/feedback/:id updates an existing feedback record owned by user', async () => {
     const created = await Feedback.create({
       name: 'Arjun Mehta',
       email: 'arjun@example.com',
       rating: 3,
       message: 'Initial feedback before update test.',
+      userId: authUser._id,
     });
 
-    const res = await request(app)
+    const res = await authAgent
       .put(`/api/feedback/${created._id}`)
       .send({
         name: 'Arjun Mehta',
@@ -216,15 +243,16 @@ describe('FeedbackHub REST API Tests', () => {
     expect(res.body.data.email).toBe('arjun.updated@example.com');
   });
 
-  test('11. DELETE /api/feedback/:id deletes an existing feedback record', async () => {
+  test('11. DELETE /api/feedback/:id deletes an existing feedback record owned by user', async () => {
     const created = await Feedback.create({
       name: 'Divya Iyer',
       email: 'divya@example.com',
       rating: 4,
       message: 'Record created for delete endpoint verification.',
+      userId: authUser._id,
     });
 
-    const res = await request(app).delete(`/api/feedback/${created._id}`);
+    const res = await authAgent.delete(`/api/feedback/${created._id}`);
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);
 
@@ -233,12 +261,12 @@ describe('FeedbackHub REST API Tests', () => {
   });
 
   test('12. Handles invalid feedback ID with 400 status', async () => {
-    const getRes = await request(app).get('/api/feedback/invalid-id-123');
+    const getRes = await authAgent.get('/api/feedback/invalid-id-123');
     expect(getRes.statusCode).toBe(400);
     expect(getRes.body.success).toBe(false);
     expect(getRes.body.message).toMatch(/invalid feedback id/i);
 
-    const putRes = await request(app).put('/api/feedback/invalid-id-123').send({
+    const putRes = await authAgent.put('/api/feedback/invalid-id-123').send({
       name: 'Test User',
       email: 'test@example.com',
       rating: 4,
@@ -246,19 +274,19 @@ describe('FeedbackHub REST API Tests', () => {
     });
     expect(putRes.statusCode).toBe(400);
 
-    const delRes = await request(app).delete('/api/feedback/invalid-id-123');
+    const delRes = await authAgent.delete('/api/feedback/invalid-id-123');
     expect(delRes.statusCode).toBe(400);
   });
 
   test('13. Handles non-existing feedback ID with 404 status', async () => {
     const nonExistentId = new mongoose.Types.ObjectId();
 
-    const getRes = await request(app).get(`/api/feedback/${nonExistentId}`);
+    const getRes = await authAgent.get(`/api/feedback/${nonExistentId}`);
     expect(getRes.statusCode).toBe(404);
     expect(getRes.body.success).toBe(false);
     expect(getRes.body.message).toMatch(/not found/i);
 
-    const putRes = await request(app).put(`/api/feedback/${nonExistentId}`).send({
+    const putRes = await authAgent.put(`/api/feedback/${nonExistentId}`).send({
       name: 'Test User',
       email: 'test@example.com',
       rating: 4,
@@ -266,7 +294,7 @@ describe('FeedbackHub REST API Tests', () => {
     });
     expect(putRes.statusCode).toBe(404);
 
-    const delRes = await request(app).delete(`/api/feedback/${nonExistentId}`);
+    const delRes = await authAgent.delete(`/api/feedback/${nonExistentId}`);
     expect(delRes.statusCode).toBe(404);
   });
 
@@ -277,12 +305,14 @@ describe('FeedbackHub REST API Tests', () => {
         email: 'c1@example.com',
         rating: 5,
         message: 'Amazing service, five stars!',
+        userId: authUser._id,
       },
       {
         name: 'C2',
         email: 'c2@example.com',
         rating: 5,
         message: 'Loved the experience overall.',
+        userId: authUser._id,
       },
       {
         name: 'C3',
@@ -298,7 +328,7 @@ describe('FeedbackHub REST API Tests', () => {
       },
     ]);
 
-    const res = await request(app).get('/api/feedback/stats');
+    const res = await authAgent.get('/api/feedback/stats');
 
     expect(res.statusCode).toBe(200);
     expect(res.body.success).toBe(true);

@@ -1,73 +1,129 @@
-# FeedbackHub-MERN
+# FeedbackHub -- Shared Customer Feedback Management System
 
-A clean, full-stack **Customer Feedback Management System** built with the **MERN stack** (MongoDB, Express.js, React.js, Node.js). FeedbackHub lets customers submit reviews and allows administrators to view live statistics, search, filter, edit, and delete feedback in one centralized dark-themed dashboard.
+A full-stack **MERN application** for collecting, viewing, and managing
+customer feedback. FeedbackHub uses MongoDB, Express.js, React.js, and
+Node.js, with secure account registration and login.
 
----
+Authenticated users can submit feedback, view the shared feedback
+collection and dashboard statistics, and edit or delete only the
+feedback they created.
+
+------------------------------------------------------------------------
 
 ## Problem Statement
 
-Businesses collect customer feedback from many channels, making it hard to track overall satisfaction or respond quickly to low ratings. **FeedbackHub** solves this by providing a focused, easy-to-use web application backed by MongoDB where every review is validated, stored, summarized into key dashboard metrics, and managed through a clean REST API.
-
----
+Businesses receive customer feedback from different channels, making it
+difficult to monitor customer satisfaction and identify low ratings.
+FeedbackHub provides a centralized application where authenticated users
+can review shared feedback, view overall metrics, and manage their own
+submissions.
 
 ## Features
 
-- **Dashboard Overview**
-  - Displays total feedback count, average customer rating, 5-star review count, and low-rating (1 or 2 stars) review count.
-  - Shows recent feedback entries fetched directly from MongoDB via `/api/feedback/stats`.
-- **Submit Feedback**
-  - Validated form with customer name, email address, 1–5 star rating selector, and feedback message (with character counter).
-  - Prevents duplicate submissions while saving and shows clear success/error alerts.
-- **View All Feedback**
-  - Clean responsive table displaying customer name, email, star rating, message, and submission date.
-  - Includes loading, error, and empty states.
-- **Search & Filter**
-  - Search feedback by customer name or email address via backend query parameters.
-  - Filter feedback by star rating (1 to 5 stars) and reset with **Clear Filters**.
-- **Edit Feedback**
-  - Pre-filled modal form with full client-side and server-side validation, saving updates to MongoDB.
-- **Delete Feedback**
-  - In-app confirmation modal before deleting a record from MongoDB and updating the UI.
+### User Authentication
 
----
+-   Create an account with name, email, password, and password
+    confirmation.
+-   Passwords are hashed using `bcryptjs`.
+-   Login uses a signed JWT stored in an HTTP-only cookie.
+-   Protected pages redirect unauthenticated users to the login page.
+-   The application displays the logged-in user's name and supports
+    logout.
+
+### Shared Feedback and Permissions
+
+-   Authenticated users can view the shared feedback collection.
+-   All authenticated users can view the dashboard statistics.
+-   Every authenticated user can submit feedback.
+-   Users can edit and delete only their own feedback.
+-   Ownership is checked by the backend API as well as reflected in the
+    frontend.
+-   Older feedback records without a `userId` remain visible in
+    read-only mode.
+
+### Dashboard
+
+-   Total feedback count.
+-   Average rating.
+-   Number of 5-star reviews.
+-   Number of low-rating reviews (1 or 2 stars).
+-   Recent feedback entries.
+
+### Feedback Management
+
+-   Submit feedback with customer name, email, rating (1--5), and
+    message.
+-   View feedback in a table.
+-   Search by customer name or email.
+-   Filter by star rating.
+-   Edit owned feedback and delete owned feedback with confirmation.
+
+------------------------------------------------------------------------
 
 ## Technologies Used
 
-- **Frontend:** React.js (Vite), React Router DOM, Axios, Lucide React Icons, Plain CSS
-- **Backend:** Node.js, Express.js (ES Modules)
-- **Database:** MongoDB Atlas with Mongoose ODM
-- **Testing:** Jest, Supertest, `mongodb-memory-server`
+  -----------------------------------------------------------------------
+  Layer                               Technologies
+  ----------------------------------- -----------------------------------
+  Frontend                            React, Vite, React Router DOM,
+                                      Axios, Lucide React, CSS
 
----
+  Backend                             Node.js, Express.js
 
-## Project Architecture
+  Authentication                      bcryptjs, jsonwebtoken,
+                                      cookie-parser, HTTP-only cookies
 
-FeedbackHub follows a decoupled client-server architecture:
-- The **React + Vite frontend** handles routing, form validation, and UI state, communicating exclusively through `frontend/src/services/api.js` (Axios).
-- The **Express backend** exposes RESTful endpoints under `/api`, validates payloads using controller checks and Mongoose schemas, and returns standardized JSON responses via centralized error middleware.
-- **MongoDB Atlas** persists all feedback documents and computes dashboard metrics using MongoDB aggregation pipelines.
+  Database                            MongoDB, Mongoose
 
-For a deeper walkthrough, see [docs/PROJECT_ARCHITECTURE.md](docs/PROJECT_ARCHITECTURE.md).
+  Testing                             Jest, Supertest,
+                                      mongodb-memory-server
+  -----------------------------------------------------------------------
 
----
+## Architecture
+
+FeedbackHub uses a client-server architecture.
+
+### Backend (`backend/`)
+
+-   `models/User.js` -- stores user name, normalized email, and hashed
+    password.
+-   `models/Feedback.js` -- defines the feedback data model and
+    validation.
+-   `controllers/authController.js` -- handles registration, login,
+    logout, and current-user requests.
+-   `middleware/authMiddleware.js` -- verifies the JWT cookie and
+    attaches the authenticated user to the request.
+-   `controllers/feedbackController.js` -- handles feedback creation,
+    shared reads, statistics, updates, and deletion.
+-   `routes/` -- defines authentication and feedback API routes.
+-   `app.js` and `server.js` -- configure and start the Express
+    application.
+
+### Frontend (`frontend/src/`)
+
+-   `context/AuthContext.jsx` -- manages the current authentication
+    state.
+-   `components/ProtectedRoute.jsx` -- protects authenticated
+    application pages.
+-   `pages/` -- contains the login, registration, dashboard,
+    submit-feedback, and feedback-list pages.
+-   `services/api.js` -- centralizes frontend API requests.
+
+For more details, see
+[`docs/PROJECT_ARCHITECTURE.md`](docs/PROJECT_ARCHITECTURE.md).
 
 ## Folder Structure
 
-```text
-FeedbackHub/
+``` text
+FeedbackHub-MERN/
 ├── backend/
 │   ├── config/
-│   │   └── db.js
 │   ├── controllers/
-│   │   └── feedbackController.js
 │   ├── middleware/
-│   │   └── errorMiddleware.js
 │   ├── models/
-│   │   └── Feedback.js
 │   ├── routes/
-│   │   └── feedbackRoutes.js
 │   ├── tests/
-│   │   └── feedback.test.js
+│   ├── utils/
 │   ├── .env.example
 │   ├── app.js
 │   ├── package.json
@@ -75,19 +131,9 @@ FeedbackHub/
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── FeedbackForm.jsx
-│   │   │   ├── FeedbackTable.jsx
-│   │   │   ├── Header.jsx
-│   │   │   ├── Loading.jsx
-│   │   │   ├── RatingStars.jsx
-│   │   │   ├── Sidebar.jsx
-│   │   │   └── StatCard.jsx
+│   │   ├── context/
 │   │   ├── pages/
-│   │   │   ├── Dashboard.jsx
-│   │   │   ├── FeedbackList.jsx
-│   │   │   └── SubmitFeedback.jsx
 │   │   ├── services/
-│   │   │   └── api.js
 │   │   ├── App.jsx
 │   │   ├── index.css
 │   │   └── main.jsx
@@ -102,149 +148,231 @@ FeedbackHub/
 └── README.md
 ```
 
----
+------------------------------------------------------------------------
 
-## Installation Instructions
+## Requirements
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/<your-username>/FeedbackHub-MERN.git
-   cd FeedbackHub-MERN
-   ```
+Install the following before running the project:
 
-2. **Install backend dependencies**
-   ```powershell
-   cd backend
-   npm install
-   ```
+-   Node.js and npm.
+-   MongoDB Community Server running locally, or a MongoDB Atlas
+    connection string.
+-   Git.
 
-3. **Install frontend dependencies**
-   ```powershell
-   cd ..\frontend
-   npm install
-   ```
+## Installation and Setup
 
----
+### 1. Clone the repository
 
-## Environment Configuration
+``` powershell
+git clone https://github.com/Rithirajendran/FeedbackHub-MERN.git
+cd FeedbackHub-MERN
+```
 
-Create a `backend/.env` file by copying `backend/.env.example`:
+### 2. Install backend dependencies
 
-```powershell
+``` powershell
 cd backend
+npm install
+```
+
+### 3. Configure backend environment variables
+
+Create `backend/.env` by copying the example file:
+
+``` powershell
 Copy-Item .env.example .env
 ```
 
-Edit `backend/.env` and add your MongoDB Atlas connection string:
+Open `backend/.env` and configure the values. For a local MongoDB
+installation, use:
 
-```env
+``` env
 PORT=5000
-MONGODB_URI=mongodb+srv://<username>:<password>@<cluster-url>/feedbackhub?retryWrites=true&w=majority
+MONGODB_URI=mongodb://127.0.0.1:27017/feedbackhub
 CLIENT_URL=http://localhost:5173
+JWT_SECRET=replace_with_a_long_random_secret
+JWT_EXPIRES_IN=7d
 ```
 
-> **Security Note:** Never commit `backend/.env` or real MongoDB credentials to GitHub. It is already listed in `.gitignore`.
+If you prefer MongoDB Atlas, replace `MONGODB_URI` with your Atlas
+connection string.
 
----
+**Security:** Use a strong, private JWT secret. Never commit `.env`
+files, database credentials, or secrets to GitHub. The actual
+`backend/.env` should remain excluded by `.gitignore`.
 
-## How to Run Frontend and Backend
+### 4. Install frontend dependencies
 
-Open **two separate terminals** in Windows PowerShell:
+Open a second terminal in the project folder:
 
-### Terminal 1 — Backend Server
-```powershell
-cd c:\Users\rithi\Downloads\FeedbackHub\backend
+``` powershell
+cd frontend
+npm install
+```
+
+------------------------------------------------------------------------
+
+## Run the Application
+
+Make sure MongoDB is running before starting the backend.
+
+### Terminal 1 -- Backend
+
+``` powershell
+cd backend
 npm run dev
 ```
-The backend API runs at `http://localhost:5000`.
 
-### Terminal 2 — Frontend App
-```powershell
-cd c:\Users\rithi\Downloads\FeedbackHub\frontend
+The backend API is available at:
+
+`http://localhost:5000`
+
+### Terminal 2 -- Frontend
+
+``` powershell
+cd frontend
 npm run dev
 ```
-The React application runs at `http://localhost:5173` and automatically proxies `/api/*` requests to `http://localhost:5000`.
 
----
+Open the frontend at:
 
-## API Documentation
+`http://localhost:5173`
+
+The Vite development server proxies `/api` requests to the backend at
+`http://localhost:5000`.
+
+------------------------------------------------------------------------
+
+## API Endpoints
 
 Base URL: `http://localhost:5000/api`
 
-| Method | Endpoint | Description | Success Status |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/health` | Check backend and database status | `200 OK` |
-| `POST` | `/api/feedback` | Create a new feedback record | `201 Created` |
-| `GET` | `/api/feedback` | Get all feedback (supports `?search=` and `?rating=1..5`) | `200 OK` |
-| `GET` | `/api/feedback/stats` | Get dashboard statistics and recent 5 reviews | `200 OK` |
-| `GET` | `/api/feedback/:id` | Get a single feedback record by ID | `200 OK` |
-| `PUT` | `/api/feedback/:id` | Update an existing feedback record | `200 OK` |
-| `DELETE` | `/api/feedback/:id` | Delete a feedback record | `200 OK` |
+### Health and Authentication
 
-### Example `POST /api/feedback` Request Body
-```json
+  Method   Endpoint           Authentication   Purpose
+  -------- ------------------ ---------------- ---------------------------------
+  GET      `/health`          No               Check backend/database health
+  POST     `/auth/register`   No               Register a user
+  POST     `/auth/login`      No               Log in and set the JWT cookie
+  POST     `/auth/logout`     No               Clear the authentication cookie
+  GET      `/auth/me`         Yes              Get the current user's profile
+
+### Feedback
+
+All feedback endpoints below require authentication.
+
+  -----------------------------------------------------------------------
+  Method                  Endpoint                Purpose
+  ----------------------- ----------------------- -----------------------
+  POST                    `/feedback`             Create feedback for the
+                                                  logged-in user
+
+  GET                     `/feedback`             Get shared feedback;
+                                                  supports `search` and
+                                                  `rating` query
+                                                  parameters
+
+  GET                     `/feedback/stats`       Get shared dashboard
+                                                  statistics and recent
+                                                  feedback
+
+  GET                     `/feedback/:id`         Get one feedback record
+
+  PUT                     `/feedback/:id`         Update feedback; owner
+                                                  only
+
+  DELETE                  `/feedback/:id`         Delete feedback; owner
+                                                  only
+  -----------------------------------------------------------------------
+
+### Example feedback request
+
+``` json
 {
   "name": "Aarav Sharma",
   "email": "aarav@example.com",
   "rating": 5,
-  "message": "Fast support and very clean feedback portal."
+  "message": "The service was helpful and easy to use."
 }
 ```
 
-### Example Error Response (`400 Bad Request` / `404 Not Found`)
-```json
-{
-  "success": false,
-  "message": "Please provide a valid email address"
-}
-```
+------------------------------------------------------------------------
 
----
+## Testing
 
-## Testing Instructions
+### Backend automated tests
 
-### Backend Automated Tests (Jest + Supertest)
-The backend test suite uses an isolated in-memory MongoDB instance (`mongodb-memory-server`), so it does not modify your MongoDB Atlas database.
+From the `backend` directory, run:
 
-```powershell
-cd backend
+``` powershell
 npm test
 ```
 
-### Frontend Production Build
-```powershell
-cd frontend
+The test suites are designed to use `mongodb-memory-server` for isolated
+database testing.
+
+### Frontend production build
+
+From the `frontend` directory, run:
+
+``` powershell
 npm run build
 ```
 
-See [docs/TESTING.md](docs/TESTING.md) for the complete test case table and results.
+Record the actual results after running these commands. Do not describe
+a test or build as passing unless it has been run successfully on the
+current version of the project.
 
----
+See [`docs/TESTING.md`](docs/TESTING.md) for the test cases and recorded
+results.
+
+------------------------------------------------------------------------
 
 ## Screenshots
 
-> Add screenshots of your running application here before final GitHub submission:
-- Dashboard Overview (`docs/screenshots/dashboard.png`)
-- Submit Feedback Form (`docs/screenshots/submit-feedback.png`)
-- All Feedback with Search/Filter (`docs/screenshots/all-feedback.png`)
+Add screenshots of the running application to a `docs/screenshots/`
+folder and update the paths below:
 
----
+  Screen                 Suggested file
+  ---------------------- ----------------------------------------
+  Login                  `![alt text](image-1.png)`
+  Create Account         `![alt text](image-2.png)`
+  Dashboard              `![alt text](image-3.png)`
+  Submit Feedback        `![![alt text](image-5.png)](image-4.png)`
+  Shared Feedback List   `![![alt text](image-7.png)](image-6.png)`
 
 ## Demo Video
 
-> Add your walkthrough demo video link here:
-- `[Demo Video Link Pending]`
+Add a link to a short walkthrough video demonstrating registration,
+login, shared feedback visibility, submitting feedback, ownership
+restrictions, and logout.
 
----
+**Demo link:** Pending -- add the video URL before submission.
 
-## CodeZero AI Development Experience
+------------------------------------------------------------------------
 
-Genuine development activities performed with the **CodeZero (Code0)** VS Code extension are documented in [docs/CODE0_USAGE.md](docs/CODE0_USAGE.md).
+## CodeZero (Code0) Usage
 
----
+CodeZero was used through the VS Code extension for selected
+code-understanding and review activities. The main implementation work
+was performed using Antigravity. The actual CodeZero prompts,
+assistance, independent checks, and outcomes are documented in
+[`docs/CODE0_USAGE.md`](docs/CODE0_USAGE.md).
+
+Only include activities and verification results that were genuinely
+completed.
 
 ## Known Limitations
 
-- Designed as a focused internal/customer feedback portal without user authentication or role-based access control.
-- Search matches customer `name` and `email` (does not search inside `message` text).
-- Pagination is not included since the application is intentionally kept small and focused.
+-   Search currently matches customer name and email; it does not search
+    feedback message text.
+-   Pagination is not currently included.
+-   There is no separate administrator role. Authenticated users share
+    read access, while edit and delete operations are restricted to the
+    owner of each feedback record.
+
+------------------------------------------------------------------------
+
+## Repository
+
+GitHub: https://github.com/Rithirajendran/FeedbackHub-MERN

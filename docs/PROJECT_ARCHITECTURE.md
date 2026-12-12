@@ -2,20 +2,20 @@
 
 ## 1. High-Level Overview
 
-FeedbackHub is a full-stack **MERN** (MongoDB, Express.js, React.js, Node.js) application built to collect, view, search, filter, update, and delete customer feedback.
+FeedbackHub is a full-stack **MERN** (MongoDB, Express.js, React.js, Node.js) application built as a shared feedback platform with JWT cookie authentication. Every authenticated user can view all feedback and dashboard statistics, submit new feedback, and edit or delete only the feedback they created.
 
 ```text
-+---------------------------+        HTTP / JSON (/api/*)        +-----------------------------+
-|  React + Vite Frontend    |  <-------------------------------> |  Node.js + Express Backend  |
-|  (http://localhost:5173)  |     Axios + Vite Dev Proxy         |  (http://localhost:5000)    |
-+---------------------------+                                    +-----------------------------+
-                                                                                |
-                                                                                | Mongoose ODM
-                                                                                v
-                                                                 +-----------------------------+
-                                                                 |       MongoDB Atlas         |
-                                                                 |   (feedbacks collection)    |
-                                                                 +-----------------------------+
++---------------------------+     HTTP / JSON + HTTP-only Cookie     +-----------------------------+
+|  React + Vite Frontend    |  <-----------------------------------> |  Node.js + Express Backend  |
+|  (http://localhost:5173)  |     Axios (withCredentials: true)      |  (http://localhost:5000)    |
++---------------------------+                                        +-----------------------------+
+                                                                                    |
+                                                                                    | Mongoose ODM
+                                                                                    v
+                                                                     +-----------------------------+
+                                                                     |       MongoDB Atlas         |
+                                                                     |  (users & feedbacks cols)   |
+                                                                     +-----------------------------+
 ```
 
 ---
@@ -26,68 +26,51 @@ The backend uses **ES Modules** (`"type": "module"` in `backend/package.json`) a
 
 1. **`server.js` (Entry Point)**
    - Loads environment variables with `dotenv`.
-   - Calls `connectDB()` to connect to MongoDB Atlas.
+   - Calls `connectDB()` to connect to MongoDB.
    - Starts the Express server on `process.env.PORT` (default `5000`).
 
 2. **`app.js` (Express Application Setup)**
-   - Configures `cors` (restricted to `CLIENT_URL`, defaulting to `http://localhost:5173`) and `express.json()`.
+   - Configures `cors` with `origin: process.env.CLIENT_URL || 'http://localhost:5173'` and `credentials: true`.
+   - Registers `express.json()` and `cookieParser()`.
    - Exposes `GET /api/health` to report server and database connection status.
-   - Mounts feedback routes at `/api/feedback`.
+   - Mounts `/api/auth` (`authRoutes.js`) and `/api/feedback` (`feedbackRoutes.js`).
    - Attaches `notFound` and `errorHandler` middleware.
-   - Exported separately from `server.js` so Supertest can test the API directly without starting a network port.
 
-3. **`config/db.js` (Database Connection)**
-   - Reads `process.env.MONGODB_URI`.
-   - Connects via `mongoose.connect()` with a 10-second server selection timeout.
-   - Logs connection host on success and safe error messages (no credentials) on failure.
+3. **`config/db.js` & `utils/dbCheck.js`**
+   - Connects via `mongoose.connect(process.env.MONGODB_URI)` and checks database readiness cleanly before queries execute.
 
-4. **`models/Feedback.js` (Mongoose Schema)**
-   - `name`: `String`, required, trimmed, 2–100 characters.
-   - `email`: `String`, required, trimmed, lowercase, validated against an email regex.
-   - `rating`: `Number`, required, integer between `1` and `5`.
-   - `message`: `String`, required, trimmed, 10–1000 characters.
-   - `timestamps: true`: Automatically manages `createdAt` and `updatedAt`.
+4. **`models/User.js` & `models/Feedback.js` (Mongoose Schemas)**
+   - **`User`:** `name`, unique lowercase `email`, `password` (`select: false`, hashed via `bcryptjs` in a `pre('save')` hook, verified via `comparePassword`), and `timestamps: true`. `toJSON` strips `password` and `__v`.
+   - **`Feedback`:** `name`, `email`, `rating` (integer 1–5), `message`, optional `userId` (`ObjectId` ref to `User`, defaulting to `null` for legacy records), and `timestamps: true`.
 
-5. **`routes/feedbackRoutes.js` (API Routing)**
-   - Maps HTTP methods and URLs to controller functions.
-   - Places `/stats` before `/:id` so Express does not treat `"stats"` as a feedback ID.
+5. **`middleware/authMiddleware.js` (`protect`)**
+   - Reads the JWT from the HTTP-only cookie `feedbackhub_token` (or `Authorization: Bearer` header).
+   - Verifies the token with `process.env.JWT_SECRET`, returning `401` on missing, expired, or invalid tokens, and attaches the authenticated user to `req.user`.
 
-6. **`controllers/feedbackController.js` (Business Logic)**
-   - `createFeedback`: Validates required fields and saves a new document.
-   - `getAllFeedback`: Builds a MongoDB query for `search` (case-insensitive regex on `name` or `email`, with regex characters escaped) and `rating` (1–5), sorted newest-first.
-   - `getFeedbackStats`: Runs a MongoDB aggregation pipeline (`$group` with `$sum`, `$avg`, `$cond`) to compute total feedback, average rating, 5-star count, and low-rating (1–2 stars) count, plus fetches the 5 most recent entries.
-   - `getFeedbackById`, `updateFeedback`, `deleteFeedback`: Validate MongoDB ObjectIds (`mongoose.Types.ObjectId.isValid`), return `404` for missing records, and return consistent JSON.
+6. **`controllers/authController.js` & `controllers/feedbackController.js`**
+   - **Auth:** `registerUser`, `loginUser` (sets HTTP-only cookie), `logoutUser` (clears cookie), `getCurrentUser`.
+   - **Feedback:**
+     - `createFeedback`: Saves feedback with `userId: req.user._id`.
+     - `getAllFeedback` & `getFeedbackStats`: Return shared feedback and aggregate stats across **all** feedback documents (not filtered by `req.user._id`), including legacy records without `userId`.
+     - `updateFeedback` & `deleteFeedback`: Enforce `feedback.userId && feedback.userId.toString() === req.user._id.toString()`, returning `403 Forbidden` otherwise.
 
-7. **`middleware/errorMiddleware.js` (Centralized Error Handling)**
-   - Converts Mongoose `CastError`, `ValidationError`, and JSON `SyntaxError` into `400 Bad Request` responses.
-   - Returns safe generic messages for `500` errors so internal stack traces or database details are never leaked.
+7. **`middleware/errorMiddleware.js`**
+   - Handles Mongoose `CastError` (`400`), `ValidationError` (`400`), duplicate key `11000` (`409`), malformed JSON (`400`), and safe `500` errors without leaking internal details.
 
 ---
 
 ## 3. Frontend Architecture (`frontend/`)
 
-The frontend is a React 19 single-page application built with **Vite** and **plain CSS** (`frontend/src/index.css`) using CSS custom properties for a consistent dark theme.
-
 1. **`services/api.js` (API Layer)**
-   - Creates a preconfigured Axios instance targeting `/api` (proxied to `http://localhost:5000` in development via `frontend/vite.config.js`).
-   - Provides dedicated functions: `checkHealth`, `getFeedbackStats`, `getAllFeedback`, `getFeedbackById`, `createFeedback`, `updateFeedback`, `deleteFeedback`, and `getErrorMessage`.
+   - Configures Axios with `baseURL: '/api'` and `withCredentials: true`.
+   - Dispatches a `feedbackhub:unauthorized` window event if any non-auth request receives `401` so expired sessions redirect cleanly to `/login`.
 
-2. **Layout & Navigation (`App.jsx`, `Sidebar.jsx`, `Header.jsx`)**
-   - Uses `react-router-dom` with 3 routes:
-     - `/` — Dashboard
-     - `/submit` — Submit Feedback
-     - `/feedback` — All Feedback
-   - Responsive sidebar collapses into a slide-in drawer on tablet/mobile screens.
-   - Top header displays the active page title and live backend API/database status.
+2. **`context/AuthContext.jsx` & `components/ProtectedRoute.jsx`**
+   - Checks `/api/auth/me` on app load and provides `user`, `authLoading`, `sessionExpiredMessage`, `register`, `login`, and `logout`.
+   - `ProtectedRoute` renders a loading indicator while checking session state and redirects unauthenticated users to `/login`.
 
-3. **Reusable Components (`frontend/src/components/`)**
-   - `StatCard.jsx`: Renders metric cards on the Dashboard.
-   - `RatingStars.jsx`: Renders star ratings in both read-only and interactive selector modes.
-   - `FeedbackForm.jsx`: Shared by both `SubmitFeedback` and the Edit modal in `FeedbackList`, performing client-side validation and disabling submission while saving.
-   - `FeedbackTable.jsx`: Displays feedback records with edit and delete triggers.
-   - `Loading.jsx`: Displays loading spinner state.
-
-4. **Pages (`frontend/src/pages/`)**
-   - `Dashboard.jsx`: Fetches and displays real statistics and recent reviews from `/api/feedback/stats`.
-   - `SubmitFeedback.jsx`: Handles new feedback submission with success/error alerts.
-   - `FeedbackList.jsx`: Provides debounced search, rating filter, clear filters, edit modal, and delete confirmation modal.
+3. **Pages & Components**
+   - Public pages: `Login.jsx` (`/login`) and `Register.jsx` (`/register`).
+   - Protected pages inside `ProtectedLayout`: `Dashboard.jsx` (`/`), `SubmitFeedback.jsx` (`/submit`), and `FeedbackList.jsx` (`/feedback`).
+   - `Header.jsx` displays the logged-in user's name and a `Logout` button.
+   - `FeedbackTable.jsx` hides Edit and Delete buttons for feedback owned by other users or legacy records without `userId`, displaying a `View only` badge instead.

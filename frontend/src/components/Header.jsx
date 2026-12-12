@@ -1,6 +1,6 @@
-import { Menu } from 'lucide-react';
+import { Menu, LogOut, User } from 'lucide-react';
 
-function Header({ title, subtitle, apiOnline, onMenuClick }) {
+function Header({ title, subtitle, apiOnline, user, onLogout, isLoggingOut, onMenuClick }) {
   return (
     <header className="top-header">
       <div className="header-left">
@@ -21,8 +21,27 @@ function Header({ title, subtitle, apiOnline, onMenuClick }) {
       <div className="header-actions">
         <div className="status-pill" title="Backend API status">
           <span className={`status-dot ${apiOnline ? '' : 'offline'}`} />
-          <span>{apiOnline ? 'API Connected' : 'API Offline'}</span>
+          <span className="status-text">{apiOnline ? 'API Connected' : 'API Offline'}</span>
         </div>
+
+        {user && (
+          <div className="user-pill" title={user.email}>
+            <User size={15} />
+            <span className="user-pill-name">{user.name}</span>
+          </div>
+        )}
+
+        {user && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-logout"
+            onClick={onLogout}
+            disabled={isLoggingOut}
+          >
+            <LogOut size={15} />
+            <span>{isLoggingOut ? 'Signing out...' : 'Logout'}</span>
+          </button>
+        )}
       </div>
     </header>
   );

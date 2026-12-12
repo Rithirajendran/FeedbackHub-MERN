@@ -7,8 +7,12 @@ import {
   updateFeedback,
   deleteFeedback,
 } from '../controllers/feedbackController.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
+
+// All feedback endpoints require an authenticated user
+router.use(protect);
 
 // Note: /stats must come before /:id so "stats" is not treated as an ID
 router.get('/stats', getFeedbackStats);

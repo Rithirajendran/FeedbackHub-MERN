@@ -1,24 +1,11 @@
 import mongoose from 'mongoose';
 import Feedback from '../models/Feedback.js';
+import { ensureDbConnected } from '../utils/dbCheck.js';
 
 /**
  * Escapes special regex characters in user search strings to prevent regex errors.
  */
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * Ensures MongoDB is connected before executing database operations.
- */
-const ensureDbConnected = (res) => {
-  if (mongoose.connection.readyState !== 1) {
-    res.status(503).json({
-      success: false,
-      message: 'Database is not connected. Please configure MONGODB_URI and try again.',
-    });
-    return false;
-  }
-  return true;
-};
 
 /**
  * Validates and normalizes feedback input fields.
@@ -47,7 +34,13 @@ export const createFeedback = async (req, res, next) => {
       return next(new Error('All fields (name, email, rating, message) are required'));
     }
 
-    const feedback = await Feedback.create({ name, email, rating, message });
+    const feedback = await Feedback.create({
+      name,
+      email,
+      rating,
+      message,
+      userId: req.user._id,
+    });
 
     res.status(201).json({
       success: true,
@@ -199,6 +192,11 @@ export const updateFeedback = async (req, res, next) => {
       return next(new Error('Feedback not found'));
     }
 
+    if (!feedback.userId || feedback.userId.toString() !== req.user._id.toString()) {
+      res.status(403);
+      return next(new Error('You are not authorized to edit this feedback'));
+    }
+
     const { name, email, rating, message } = parseFeedbackPayload(req.body || {});
 
     if (!name || !email || !message || req.body?.rating === undefined || req.body?.rating === '') {
@@ -237,11 +235,18 @@ export const deleteFeedback = async (req, res, next) => {
       return next(new Error('Invalid feedback ID format'));
     }
 
-    const feedback = await Feedback.findByIdAndDelete(id);
+    const feedback = await Feedback.findById(id);
     if (!feedback) {
       res.status(404);
       return next(new Error('Feedback not found'));
     }
+
+    if (!feedback.userId || feedback.userId.toString() !== req.user._id.toString()) {
+      res.status(403);
+      return next(new Error('You are not authorized to delete this feedback'));
+    }
+
+    await feedback.deleteOne();
 
     res.status(200).json({
       success: true,

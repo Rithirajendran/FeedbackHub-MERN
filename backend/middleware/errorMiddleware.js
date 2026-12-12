@@ -29,6 +29,16 @@ export const errorHandler = (err, req, res, next) => {
     message = errors[0] || 'Validation failed';
   }
 
+  // MongoDB duplicate key error (e.g., unique email)
+  if (err.code === 11000) {
+    statusCode = 409;
+    const duplicateField = Object.keys(err.keyPattern || {})[0] || 'field';
+    message =
+      duplicateField === 'email'
+        ? 'An account with this email is already registered'
+        : `Duplicate value for ${duplicateField}`;
+  }
+
   // Malformed JSON request body
   if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
     statusCode = 400;

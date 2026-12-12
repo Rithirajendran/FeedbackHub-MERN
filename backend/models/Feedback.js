@@ -35,6 +35,12 @@ const feedbackSchema = new mongoose.Schema(
       minlength: [10, 'Feedback message must be at least 10 characters'],
       maxlength: [1000, 'Feedback message cannot exceed 1000 characters'],
     },
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: false,
+      default: null,
+    },
   },
   {
     timestamps: true,

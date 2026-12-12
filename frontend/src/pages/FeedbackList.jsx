@@ -13,6 +13,7 @@ import {
 import FeedbackTable from '../components/FeedbackTable';
 import FeedbackForm from '../components/FeedbackForm';
 import Loading from '../components/Loading';
+import { useAuth } from '../context/AuthContext';
 import {
   getAllFeedback,
   updateFeedback,
@@ -21,6 +22,7 @@ import {
 } from '../services/api';
 
 function FeedbackList() {
+  const { user } = useAuth();
   const [feedbacks, setFeedbacks] = useState([]);
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -229,6 +231,7 @@ function FeedbackList() {
         ) : (
           <FeedbackTable
             feedbacks={feedbacks}
+            currentUserId={user?._id}
             onEdit={handleOpenEdit}
             onDelete={(item) => setDeletingItem(item)}
           />

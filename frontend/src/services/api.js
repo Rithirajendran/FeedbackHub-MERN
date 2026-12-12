@@ -7,8 +7,28 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  withCredentials: true,
   timeout: 15000,
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error.response?.status;
+    const requestUrl = error.config?.url || '';
+    const isAuthCheck =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/register') ||
+      requestUrl.includes('/auth/me') ||
+      requestUrl.includes('/auth/logout');
+
+    if (status === 401 && !isAuthCheck) {
+      window.dispatchEvent(new CustomEvent('feedbackhub:unauthorized'));
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 /**
  * Extracts a clean, user-friendly error message from an Axios error.
@@ -31,6 +51,28 @@ export const checkHealth = async () => {
   return response.data;
 };
 
+// Authentication APIs
+export const registerUser = async (payload) => {
+  const response = await api.post('/auth/register', payload);
+  return response.data;
+};
+
+export const loginUser = async (payload) => {
+  const response = await api.post('/auth/login', payload);
+  return response.data;
+};
+
+export const logoutUser = async () => {
+  const response = await api.post('/auth/logout');
+  return response.data;
+};
+
+export const getCurrentUser = async () => {
+  const response = await api.get('/auth/me');
+  return response.data;
+};
+
+// Feedback APIs
 export const getFeedbackStats = async () => {
   const response = await api.get('/feedback/stats');
   return response.data;
