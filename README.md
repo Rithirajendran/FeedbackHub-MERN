@@ -86,7 +86,7 @@ FeedbackHub follows a client-server architecture.
 - `services/api.js` – Centralizes frontend API requests.
 - `components/` – Contains reusable UI components.
 
-For more details, see [`docs/PROJECT_ARCHITECTURE.md`](docs/PROJECT_ARCHITECTURE.md).
+For more details, see [Project Architecture](docs/PROJECT_ARCHITECTURE.md).
 
 ---
 
@@ -122,18 +122,18 @@ FeedbackHub-MERN/
 │   └── vite.config.js
 │
 ├── docs/
+│   ├── screenshots/
+│   │   ├── image-1.png
+│   │   ├── image-2.png
+│   │   ├── image-3.png
+│   │   ├── image-4.png
+│   │   ├── image-5.png
+│   │   ├── image-6.png
+│   │   ├── image-7.png
+│   │   └── image.png
 │   ├── CODE0_USAGE.md
 │   ├── PROJECT_ARCHITECTURE.md
 │   └── TESTING.md
-│
-├── image-1.png
-├── image-2.png
-├── image-3.png
-├── image-4.png
-├── image-5.png
-├── image-6.png
-├── image-7.png
-├── image.png
 │
 ├── .gitignore
 └── README.md
@@ -300,45 +300,45 @@ npm run build
 
 Check the actual command output to confirm whether the tests and build pass on the latest version.
 
-For detailed test cases and recorded results, see [`docs/TESTING.md`](docs/TESTING.md).
+For detailed test cases and recorded results, see [Testing Documentation](docs/TESTING.md).
 
 ---
 
 ## Screenshots
 
-The following screenshots demonstrate the FeedbackHub application. They are stored in the repository root and displayed directly below.
+The following screenshots demonstrate the main features of the FeedbackHub application.
 
 ### 1. Login Page
 
-![FeedbackHub Login Page](./image-1.png)
+![FeedbackHub Login Page](./docs/screenshots/image-1.png)
 
 ### 2. Create Account Page
 
-![FeedbackHub Create Account Page](./image-2.png)
+![FeedbackHub Create Account Page](./docs/screenshots/image-2.png)
 
 ### 3. Dashboard
 
-![FeedbackHub Dashboard](./image-3.png)
+![FeedbackHub Dashboard](./docs/screenshots/image-3.png)
 
 ### 4. Submit Feedback Page
 
-![FeedbackHub Submit Feedback Page](./image-4.png)
+![FeedbackHub Submit Feedback Page](./docs/screenshots/image-4.png)
 
 ### 5. Feedback Form
 
-![FeedbackHub Feedback Form](./image-5.png)
+![FeedbackHub Feedback Form](./docs/screenshots/image-5.png)
 
 ### 6. Feedback Management
 
-![FeedbackHub Feedback Management](./image-6.png)
+![FeedbackHub Feedback Management](./docs/screenshots/image-6.png)
 
 ### 7. Shared Feedback List
 
-![FeedbackHub Shared Feedback List](./image-7.png)
+![FeedbackHub Shared Feedback List](./docs/screenshots/image-7.png)
 
 ### 8. Application Screenshot
 
-![FeedbackHub Application](./image.png)
+![FeedbackHub Application](./docs/screenshots/image.png)
 
 ---
 
@@ -363,7 +363,7 @@ CodeZero was used through the VS Code extension for selected code-understanding 
 
 The main implementation work was performed using Antigravity. CodeZero assistance, actual development prompts, independent verification, and outcomes are documented in:
 
-[`docs/CODE0_USAGE.md`](docs/CODE0_USAGE.md)
+[CodeZero Usage Documentation](docs/CODE0_USAGE.md)
 
 Only genuine activities and completed verification results are documented.
 
