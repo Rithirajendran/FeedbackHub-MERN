@@ -339,7 +339,8 @@ folder and update the paths below:
   Create Account         `![alt text](image-2.png)`
   Dashboard              `![alt text](image-3.png)`
   Submit Feedback        `![![alt text](image-5.png)](image-4.png)`
-  Shared Feedback List   `![![alt text](image-7.png)](image-6.png)`
+  Shared Feedback List   `<img width="959" height="533" alt="image" src="https://github.com/user-attachments/assets/5b4e276a-3be8-42f4-8b1e-f492f2cf85cc" />
+`
 
 ## Demo Video
 
