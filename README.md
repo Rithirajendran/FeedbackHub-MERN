@@ -336,9 +336,7 @@ The following screenshots demonstrate the main features of the FeedbackHub appli
 
 ![FeedbackHub Shared Feedback List](./docs/screenshots/image-7.png)
 
-### 8. Application Screenshot
 
-![FeedbackHub Application](./docs/screenshots/image.png)
 
 ---
 
