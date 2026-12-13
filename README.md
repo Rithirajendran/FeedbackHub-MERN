@@ -343,7 +343,7 @@ Add a short walkthrough video demonstrating:
 5. Editing and deleting owned feedback.
 6. Logout and protected-page access.
 
-**Demo Video Link:** Pending – add the video URL before submission.
+**Demo Video Link:** https://www.youtube.com/watch?v=BpujOb_R4Fk.
 
 ---
 
